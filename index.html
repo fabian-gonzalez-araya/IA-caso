@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OVA: IA Generativa para Autoaprendizaje</title>
+    
+    <!-- Tailwind CSS (CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Lucide Icons (CDN) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Configuración Tailwind Personalizada (Marca) -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            dark: '#164e63',  /* Cyan 900 */
+                            light: '#f9fafb', /* Gray 50 */
+                            accent: '#22d3ee', /* Cyan 400 */
+                            dim: '#155e75',    /* Cyan 800 */
+                            surface: '#ffffff',
+                        }
+                    },
+                    boxShadow: {
+                        'soft': '0 4px 20px -2px rgba(0, 0, 0, 0.05)',
+                        'glow': '0 0 15px rgba(34, 211, 238, 0.3)',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* --- ESTILOS MOODLE-PROOF (Aislamiento con !important) --- */
+        #ova-root {
+            font-family: 'Inter', sans-serif !important;
+            color: #1f2937 !important;
+            line-height: 1.6 !important;
+            background-color: #f0f9ff !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 100% !important;
+            min-height: 100vh !important;
+            box-sizing: border-box !important;
+            position: relative;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #ova-root * { box-sizing: border-box !important; }
+        #ova-root h1, #ova-root h2, #ova-root h3, #ova-root h4 { line-height: 1.2 !important; margin-bottom: 0.75rem !important; }
+        #ova-root p { margin-bottom: 1rem !important; text-align: justify !important; }
+
+        /* --- CLASES DE UTILIDAD --- */
+        .nav-item.active { border-bottom: 3px solid #22d3ee !important; color: #22d3ee !important; font-weight: 600 !important; }
+        .nav-item { border-bottom: 3px solid transparent; transition: all 0.3s ease; }
+        .nav-item:hover { color: #22d3ee !important; }
+
+        /* Tarjetas de Concepto */
+        .concept-card {
+            background: white !important;
+            border: 1px solid #e5e7eb !important;
+            border-radius: 1rem !important;
+            padding: 1.5rem !important;
+            transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+        }
+        .concept-card:hover {
+            transform: translateY(-4px) !important;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1) !important;
+            border-color: #22d3ee !important;
+        }
+
+        /* --- ANIMACIONES ASISTENTE --- */
+        .avatar-container { position: relative; width: 100px; height: 100px; margin: 0 auto 1rem auto; display: flex; justify-content: center; align-items: center; }
+        .avatar-img { width: 90px; height: 90px; border-radius: 50%; object-fit: cover; border: 3px solid #22d3ee; z-index: 10; background: white; position: relative; }
+        .pulse-ring::before, .pulse-ring::after {
+            content: ''; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 90px; height: 90px; border-radius: 50%; border: 2px solid #22d3ee;
+            animation: pulse-animation 2s infinite; opacity: 0; z-index: 1;
+        }
+        .pulse-ring::after { animation-delay: 0.6s; }
+        @keyframes pulse-animation { 0% { transform: translate(-50%, -50%) scale(1); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1.6); opacity: 0; } }
+
+        /* Ecualizador */
+        .equalizer { display: flex; justify-content: center; align-items: end; height: 16px; gap: 3px; margin-top: 8px; opacity: 0.2; }
+        .equalizer.active { opacity: 1; }
+        .bar { width: 4px; background-color: #22d3ee; border-radius: 2px; height: 4px; }
+        .equalizer.active .bar { animation: bounce 0.5s infinite ease-in-out; }
+        .equalizer.active .bar:nth-child(2) { animation-delay: 0.1s; }
+        .equalizer.active .bar:nth-child(3) { animation-delay: 0.2s; }
+        .equalizer.active .bar:nth-child(4) { animation-delay: 0.3s; }
+        @keyframes bounce { 0%, 100% { height: 4px; } 50% { height: 16px; } }
+
+        /* Utilidades */
+        .hidden-section { display: none !important; }
+        .active-section { display: block !important; animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Mapa Grid */
+        .concept-map { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.5rem; margin-top: 1.5rem; }
+        .map-node { background: white; border-top: 4px solid #164e63; padding: 1.5rem; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); transition: transform 0.2s; }
+        .map-node:hover { transform: translateY(-3px); }
+
+        /* Feedback */
+        .feedback-correct { background-color: #ecfdf5 !important; color: #065f46 !important; border-left: 4px solid #10b981; padding: 1rem; margin-top: 0.5rem; border-radius: 0.5rem; }
+        .feedback-error { background-color: #fef2f2 !important; color: #991b1b !important; border-left: 4px solid #ef4444; padding: 1rem; margin-top: 0.5rem; border-radius: 0.5rem; }
+        
+        /* Ajuste Responsive */
+        @media (max-width: 768px) {
+            #mobile-menu { display: none; }
+            #mobile-menu.open { display: flex; flex-direction: column; position: absolute; top: 60px; left: 0; width: 100%; background: #164e63; z-index: 40; padding-bottom: 1rem; border-top: 1px solid #155e75; }
+            .nav-item.active { border-bottom: none !important; border-left: 4px solid #22d3ee !important; background: rgba(34, 211, 238, 0.1); }
+            .nav-item { border-bottom: none; border-left: 4px solid transparent; padding: 10px 20px; width: 100%; display: block; }
+        }
+
+        .custom-scrollbar::-webkit-scrollbar { width: 8px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body>
+
+    <div id="ova-root">
+        
+        <!-- HEADER -->
+        <header class="bg-brand-dark text-white h-16 fixed top-0 left-0 w-full z-50 flex items-center justify-between px-4 md:px-8 shadow-lg border-b border-cyan-800">
+            <div class="flex items-center gap-3">
+                <div class="bg-brand-accent p-1.5 rounded text-brand-dark shadow-glow">
+                    <i data-lucide="cpu" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-wide leading-none m-0 p-0 text-white !mb-0">OVA <span class="text-brand-accent">GenAI</span></h1>
+                    <span class="text-[10px] text-cyan-200 uppercase tracking-widest block">Autoaprendizaje</span>
+                </div>
+            </div>
+
+            <nav class="hidden md:flex h-full items-center space-x-1">
+                <button onclick="navigate('inicio')" class="nav-item active h-full px-4 text-sm font-medium flex items-center gap-2" data-target="inicio">
+                    <i data-lucide="home" class="w-4 h-4"></i> Inicio
+                </button>
+                <button onclick="navigate('teoria')" class="nav-item h-full px-4 text-sm font-medium flex items-center gap-2 opacity-80 hover:opacity-100" data-target="teoria">
+                    <i data-lucide="book-open" class="w-4 h-4"></i> Diseño
+                </button>
+                <button onclick="navigate('mapa')" class="nav-item h-full px-4 text-sm font-medium flex items-center gap-2 opacity-80 hover:opacity-100" data-target="mapa">
+                    <i data-lucide="network" class="w-4 h-4"></i> Mapa
+                </button>
+                <button onclick="navigate('factores')" class="nav-item h-full px-4 text-sm font-medium flex items-center gap-2 opacity-80 hover:opacity-100" data-target="factores">
+                    <i data-lucide="bar-chart-2" class="w-4 h-4"></i> Resultados
+                </button>
+                <button onclick="navigate('evaluacion')" class="nav-item h-full px-4 text-sm font-medium flex items-center gap-2 opacity-80 hover:opacity-100" data-target="evaluacion">
+                    <i data-lucide="check-circle" class="w-4 h-4"></i> Evaluación
+                </button>
+                <button onclick="navigate('reflexion')" class="nav-item h-full px-4 text-sm font-medium flex items-center gap-2 opacity-80 hover:opacity-100" data-target="reflexion">
+                    <i data-lucide="brain-circuit" class="w-4 h-4"></i> Reflexión
+                </button>
+            </nav>
+
+            <button id="menu-toggle" class="md:hidden text-brand-accent focus:outline-none p-2 hover:bg-brand-dim rounded">
+                <i data-lucide="menu" class="w-6 h-6"></i>
+            </button>
+        </header>
+
+        <!-- Menú Móvil -->
+        <div id="mobile-menu" class="md:hidden">
+            <button onclick="navigate('inicio')" class="nav-item text-white" data-target="inicio">Inicio</button>
+            <button onclick="navigate('teoria')" class="nav-item text-white" data-target="teoria">Diseño de la Máquina</button>
+            <button onclick="navigate('mapa')" class="nav-item text-white" data-target="mapa">Mapa Metodológico</button>
+            <button onclick="navigate('factores')" class="nav-item text-white" data-target="factores">Resultados</button>
+            <button onclick="navigate('evaluacion')" class="nav-item text-white" data-target="evaluacion">Evaluación</button>
+            <button onclick="navigate('reflexion')" class="nav-item text-white" data-target="reflexion">Reflexión Ética</button>
+        </div>
+
+        <!-- LAYOUT PRINCIPAL -->
+        <div class="flex flex-col md:flex-row pt-16 h-screen">
+            
+            <!-- SIDEBAR -->
+            <aside class="w-full md:w-64 bg-white border-r border-gray-200 flex flex-col items-center p-6 shadow-sm z-40 shrink-0 md:h-full overflow-y-auto bg-gradient-to-b from-white to-gray-50">
+                <div class="bg-brand-dark bg-opacity-5 rounded-2xl p-4 w-full border border-gray-100 text-center sticky top-0">
+                    <div id="avatar-wrapper" class="avatar-container">
+                        <img src="https://i.ibb.co/4ny1SVQ7/asistente.png" alt="Guía IA" class="avatar-img shadow-md">
+                    </div>
+                    <h3 class="text-brand-dark font-bold text-base">Guía IA</h3>
+                    <p class="text-xs text-gray-500 mb-3">Asistente de Lectura</p>
+                    <div id="equalizer" class="equalizer mb-4">
+                        <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
+                    </div>
+                    <div class="space-y-2">
+                        <select id="voice-select" class="w-full text-[11px] bg-white border border-gray-300 rounded p-2 text-gray-700 focus:outline-none focus:border-brand-accent shadow-sm">
+                            <option>Cargando voces...</option>
+                        </select>
+                        <button id="tts-btn" class="w-full bg-brand-dark text-white text-xs font-bold py-2.5 rounded hover:bg-brand-dim transition-all flex justify-center items-center gap-2 shadow hover:shadow-lg transform active:scale-95 duration-150">
+                            <i data-lucide="volume-2" class="w-3 h-3"></i> Resumen
+                        </button>
+                    </div>
+                </div>
+                <div class="mt-auto pt-6 text-center md:block hidden">
+                    <div class="bg-gray-100 rounded-lg p-2 text-[10px] text-gray-500">
+                        <p class="font-bold text-brand-dark">Fuente:</p>
+                        <p>Sánchez-Prieto et al. (2025)</p>
+                        <p class="mt-1 italic">RIED. Revista Iberoamericana de Educación a Distancia</p>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- MAIN CONTENT -->
+            <main class="flex-1 bg-gradient-to-br from-gray-50 to-blue-50 p-6 md:p-10 overflow-y-auto custom-scrollbar">
+                
+                <!-- SECCIÓN 1: INICIO -->
+                <section id="inicio" class="active-section max-w-5xl mx-auto">
+                    <div class="bg-white rounded-2xl shadow-soft p-8 mb-8 border border-gray-100 relative overflow-hidden">
+                        <div class="absolute top-0 right-0 w-32 h-32 bg-brand-accent opacity-10 rounded-bl-full -mr-8 -mt-8"></div>
+                        <h2 class="text-3xl md:text-4xl font-extrabold text-brand-dark mb-4">IA Generativa en Educación Superior</h2>
+                        <span class="inline-block bg-brand-accent bg-opacity-10 text-brand-dark text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wide border border-brand-accent border-opacity-20 mb-6">
+                            Estudio de Caso 2025
+                        </span>
+                        
+                        <div class="content-to-read prose max-w-none text-gray-600 leading-relaxed text-justify">
+                            <p>
+                                La irrupción de la <strong>Inteligencia Artificial Generativa (IAG)</strong> en el panorama educativo ha suscitado un debate polarizado entre la prohibición preventiva y la adopción acrítica. El presente estudio se sitúa en una tercera vía: la integración pedagógica fundamentada. Sánchez-Prieto et al. (2025) argumentan que herramientas como ChatGPT, más allá de ser meros repositorios de información, actúan como catalizadores del <strong>aprendizaje autorregulado</strong> en la educación superior. El contexto de esta investigación es crucial: asignaturas de gran carga teórica, como la Teoría de la Educación, donde los estudiantes a menudo luchan por conectar conceptos abstractos con la realidad práctica de las aulas.
+                            </p>
+                            <p>
+                                Tradicionalmente, la enseñanza de conceptos complejos dependía exclusivamente de la capacidad del docente para ofrecer ejemplos variados en tiempo real, una tarea limitada por el tiempo de clase y la ratio alumno-profesor. Aquí es donde entra en juego la propuesta de una "máquina de ejemplos". Al utilizar Grandes Modelos de Lenguaje (LLM) bajo una arquitectura de prompts validada, se transforma al chatbot en un tutor virtual capaz de generar infinitas variaciones de casos prácticos personalizados. Esto no solo democratiza el acceso a una tutoría de calidad, sino que desplaza el foco del estudiante desde la memorización pasiva hacia la evaluación crítica de la información generada, fomentando competencias de orden superior.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                        <div class="concept-card">
+                            <div class="bg-red-50 w-12 h-12 rounded-full flex items-center justify-center mb-4 text-red-600">
+                                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                            </div>
+                            <h3 class="font-bold text-lg text-brand-dark mb-2">El Reto Actual</h3>
+                            <p class="text-sm text-gray-600 !mb-0 text-justify">
+                                La educación superior enfrenta la necesidad de personalizar el aprendizaje masivo. El reto no es tecnológico, sino metodológico: ¿cómo evitar que la IA genere contenido erróneo ("alucinaciones") que confunda al estudiante?
+                            </p>
+                        </div>
+                        <div class="concept-card">
+                            <div class="bg-green-50 w-12 h-12 rounded-full flex items-center justify-center mb-4 text-green-600">
+                                <i data-lucide="zap" class="w-6 h-6"></i>
+                            </div>
+                            <h3 class="font-bold text-lg text-brand-dark mb-2">La Solución Propuesta</h3>
+                            <p class="text-sm text-gray-600 !mb-0 text-justify">
+                                Una "Máquina de Ejemplos" basada en prompts estructurados. No se deja al estudiante solo frente al prompt vacío; se le provee de una estructura validada que garantiza respuestas pedagógicamente útiles.
+                            </p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- SECCIÓN 2: TEORÍA -->
+                <section id="teoria" class="hidden-section max-w-5xl mx-auto">
+                    <div class="flex items-center justify-between mb-8 pb-4 border-b border-gray-200">
+                        <div>
+                            <h2 class="text-3xl font-bold text-brand-dark mb-1">Diseño de la Máquina</h2>
+                            <p class="text-sm text-gray-500">Ingeniería de Prompts y Validación Científica</p>
+                        </div>
+                        <div class="bg-brand-dim p-2 rounded-lg text-white"><i data-lucide="pen-tool" class="w-6 h-6"></i></div>
+                    </div>
+
+                    <!-- Texto Extendido para TTS -->
+                    <div class="content-to-read bg-white p-6 rounded-xl border border-gray-200 shadow-sm mb-8 text-gray-600 leading-relaxed text-justify">
+                        <p>
+                            El corazón de esta investigación reside en el diseño meticuloso de la interacción humano-IA, superando la noción simplista del "prompting" como una mera pregunta. Los autores desarrollaron una secuencia de cuatro prompts interconectados, diseñados bajo principios de <strong>ingeniería de instrucciones</strong> para minimizar la ambigüedad y las alucinaciones del modelo GPT-3.5. Cada prompt no es una oración aislada, sino un bloque lógico que asigna un <strong>Rol</strong> (experto en Teoría de la Educación), define un <strong>Contexto</strong> (educación universitaria española), establece una <strong>Tarea</strong> (generar un ejemplo práctico de un concepto como "educabilidad") y fija <strong>Restricciones</strong> (formato, tono y longitud).
+                        </p>
+                        <p>
+                            La validación de este diseño fue el paso crítico que diferencia este estudio del uso informal de la IA. Antes de que ningún estudiante interactuara con la herramienta, el contenido generado por estos prompts fue sometido al juicio de un panel de 16 expertos en Educación y Tecnología. Se evaluaron dos dimensiones clave: la <strong>pertinencia</strong> (¿es el ejemplo útil para la asignatura?) y la <strong>univocidad</strong> (¿es la instrucción clara y libre de interpretaciones erróneas?). Los resultados arrojaron un coeficiente V de Aiken superior a 0.90, lo que estadísticamente confirma que la "máquina de ejemplos" es una herramienta válida y fiable. Esto demuestra que la calidad de la salida de una IA generativa depende directamente de la calidad pedagógica y la estructura de la entrada (input) diseñada por el docente.
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-10">
+                        <div class="bg-white p-4 rounded-lg border-l-4 border-blue-500 shadow-sm">
+                            <span class="text-xs font-bold text-blue-500 uppercase block mb-2">Paso 1: Rol</span>
+                            <h4 class="font-bold text-gray-800">Experto Pedagógico</h4>
+                            <p class="text-xs text-gray-500">Define la "persona" de la IA para ajustar el tono y la profundidad técnica de la respuesta.</p>
+                        </div>
+                        <div class="bg-white p-4 rounded-lg border-l-4 border-purple-500 shadow-sm">
+                            <span class="text-xs font-bold text-purple-500 uppercase block mb-2">Paso 2: Contexto</span>
+                            <h4 class="font-bold text-gray-800">Escenario Situado</h4>
+                            <p class="text-xs text-gray-500">Ancla la respuesta en el sistema educativo real, evitando generalidades abstractas.</p>
+                        </div>
+                        <div class="bg-white p-4 rounded-lg border-l-4 border-green-500 shadow-sm">
+                            <span class="text-xs font-bold text-green-500 uppercase block mb-2">Paso 3: Tarea</span>
+                            <h4 class="font-bold text-gray-800">Generación de Caso</h4>
+                            <p class="text-xs text-gray-500">Instrucción directa para crear un ejemplo práctico que ilustre la teoría.</p>
+                        </div>
+                        <div class="bg-white p-4 rounded-lg border-l-4 border-red-500 shadow-sm">
+                            <span class="text-xs font-bold text-red-500 uppercase block mb-2">Paso 4: Control</span>
+                            <h4 class="font-bold text-gray-800">Restricciones</h4>
+                            <p class="text-xs text-gray-500">Límites de formato y extensión para asegurar la legibilidad y concreción.</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- SECCIÓN 3: MAPA -->
+                <section id="mapa" class="hidden-section max-w-5xl mx-auto">
+                    <div class="mb-8 text-center">
+                        <h2 class="text-3xl font-bold text-brand-dark">Ruta Metodológica</h2>
+                        <p class="text-gray-500">El viaje desde la idea hasta la evidencia</p>
+                    </div>
+
+                    <!-- Texto Extendido para TTS -->
+                    <div class="content-to-read bg-white p-6 rounded-xl border border-gray-200 shadow-sm mb-8 text-gray-600 leading-relaxed text-justify">
+                        <p>
+                            La metodología empleada en el estudio se adscribe a un enfoque de <strong>investigación evaluativa</strong>, diseñado para valorar la eficacia real de una intervención innovadora en el aula. El proceso se estructuró en fases secuenciales rigurosas. Tras la fase inicial de diseño y validación de expertos (detallada anteriormente), se procedió a la implementación piloto con una muestra de 48 estudiantes del Grado en Pedagogía de la Universidad de Salamanca. Esta muestra fue seleccionada por conveniencia, pero representa fielmente al público objetivo de la herramienta: futuros profesionales de la educación que deben dominar tanto la teoría como la tecnología educativa.
+                        </p>
+                        <p>
+                            Durante la intervención, los estudiantes utilizaron la "máquina de ejemplos" de forma autónoma para repasar contenidos de la asignatura. Para recolectar los datos, se empleó un enfoque cuantitativo robusto utilizando instrumentos estandarizados internacionalmente. Se aplicó la escala <strong>SUS (System Usability Scale)</strong> para medir la facilidad de uso y la "fricción" tecnológica. Paralelamente, se adaptó el <strong>Modelo de Aceptación Tecnológica (TAM)</strong> para evaluar la Utilidad Percibida y la Intención de Uso Futuro. Además, se incluyó un cuestionario ad-hoc para recoger valoraciones específicas sobre la calidad de los ejemplos generados. Este diseño mixto de instrumentos permitió triangular los datos: no bastaba con que la herramienta fuera fácil de usar (Usabilidad), debía ser pedagógicamente valiosa (Utilidad) para ser aceptada por el alumnado.
+                        </p>
+                    </div>
+
+                    <div class="concept-map">
+                        <div class="map-node rounded-xl relative overflow-hidden group">
+                            <div class="flex items-center mb-3">
+                                <div class="bg-cyan-100 p-2 rounded-lg mr-3 text-brand-dark"><i data-lucide="pen-tool" class="w-6 h-6"></i></div>
+                                <h3 class="font-bold text-lg text-brand-dark !mb-0">1. Diseño</h3>
+                            </div>
+                            <p class="text-sm text-gray-600 !mb-0">Creación iterativa de prompts basándose en la literatura sobre ingeniería de instrucciones.</p>
+                        </div>
+                        <div class="map-node rounded-xl relative overflow-hidden group">
+                            <div class="flex items-center mb-3">
+                                <div class="bg-cyan-100 p-2 rounded-lg mr-3 text-brand-dark"><i data-lucide="gavel" class="w-6 h-6"></i></div>
+                                <h3 class="font-bold text-lg text-brand-dark !mb-0">2. Juicio</h3>
+                            </div>
+                            <p class="text-sm text-gray-600 !mb-0">Panel de 16 expertos. Validación estadística mediante V de Aiken (>0.90).</p>
+                        </div>
+                        <div class="map-node rounded-xl relative overflow-hidden group">
+                            <div class="flex items-center mb-3">
+                                <div class="bg-cyan-100 p-2 rounded-lg mr-3 text-brand-dark"><i data-lucide="monitor-play" class="w-6 h-6"></i></div>
+                                <h3 class="font-bold text-lg text-brand-dark !mb-0">3. Piloto</h3>
+                            </div>
+                            <p class="text-sm text-gray-600 !mb-0">Implementación real con 48 estudiantes de la USAL en entorno de autoaprendizaje.</p>
+                        </div>
+                        <div class="map-node rounded-xl relative overflow-hidden group">
+                            <div class="flex items-center mb-3">
+                                <div class="bg-cyan-100 p-2 rounded-lg mr-3 text-brand-dark"><i data-lucide="bar-chart" class="w-6 h-6"></i></div>
+                                <h3 class="font-bold text-lg text-brand-dark !mb-0">4. Análisis</h3>
+                            </div>
+                            <p class="text-sm text-gray-600 !mb-0">Triangulación de datos: Escalas SUS, TAM y cuestionarios de satisfacción.</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- SECCIÓN 4: FACTORES -->
+                <section id="factores" class="hidden-section max-w-5xl mx-auto">
+                    <div class="mb-8 border-b border-gray-200 pb-4">
+                        <h2 class="text-3xl font-bold text-brand-dark mb-2">Evidencia Empírica</h2>
+                        <span class="bg-green-100 text-green-800 text-xs font-bold px-2 py-1 rounded uppercase tracking-wide">Resultados Positivos</span>
+                    </div>
+
+                    <!-- Texto Extendido para TTS -->
+                    <div class="content-to-read bg-white p-6 rounded-xl border border-gray-200 shadow-sm mb-8 text-gray-600 leading-relaxed text-justify">
+                        <p>
+                            El análisis de los datos recabados ofrece una panorámica muy positiva sobre la integración de la IA generativa en procesos de autoestudio. En la dimensión de <strong>Validez de Contenido</strong>, los coeficientes V de Aiken alcanzaron valores de 0.94 para la pertinencia y 0.92 para la univocidad. Esto es un hallazgo fundamental, pues desmiente la idea de que la IA es inherentemente caótica; con el diseño adecuado, se comporta de manera predecible y útil. En cuanto a la <strong>Usabilidad</strong>, la puntuación media en la escala SUS superó los 85 puntos (sobre 100). En términos de experiencia de usuario (UX), esto se clasifica como "Excelente", indicando que la herramienta es transparente para el estudiante: no requiere un esfuerzo cognitivo extra para ser operada, permitiendo que la atención se centre en el aprendizaje.
+                        </p>
+                        <p>
+                            Respecto a la <strong>Utilidad Percibida</strong> (modelo TAM), más del 90% de los estudiantes manifestó que la herramienta les ayudó significativamente a comprender mejor los conceptos teóricos. Un dato cualitativo relevante es la valoración de la "inmediatez" y la "capacidad de repetición". Los estudiantes apreciaron poder solicitar cinco, diez o veinte ejemplos diferentes de un mismo concepto hasta entenderlo completamente, algo imposible de replicar en una tutoría humana tradicional por limitaciones de tiempo. Sin embargo, el estudio también señala una nota de cautela: la satisfacción disminuye ligeramente si la interfaz técnica (cómo se presenta el prompt) no es amigable, lo que subraya la importancia del diseño de la interfaz además del diseño del prompt.
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="bg-white p-6 rounded-2xl shadow-soft text-center border-t-4 border-cyan-500 hover:shadow-lg transition">
+                            <div class="text-4xl font-extrabold text-brand-dark mb-2">0.94</div>
+                            <h4 class="text-sm font-bold text-gray-500 uppercase tracking-wide mb-4">Pertinencia</h4>
+                            <p class="text-sm text-gray-600 leading-snug">Alta validez de contenido confirmada por expertos mediante Coeficiente V de Aiken.</p>
+                        </div>
+                        <div class="bg-white p-6 rounded-2xl shadow-soft text-center border-t-4 border-cyan-400 hover:shadow-lg transition">
+                            <div class="text-4xl font-extrabold text-brand-dark mb-2">> 85</div>
+                            <h4 class="text-sm font-bold text-gray-500 uppercase tracking-wide mb-4">Usabilidad (SUS)</h4>
+                            <p class="text-sm text-gray-600 leading-snug">Experiencia de usuario calificada como "Excelente". Baja fricción tecnológica.</p>
+                        </div>
+                        <div class="bg-white p-6 rounded-2xl shadow-soft text-center border-t-4 border-cyan-300 hover:shadow-lg transition">
+                            <div class="text-4xl font-extrabold text-brand-dark mb-2">90%</div>
+                            <h4 class="text-sm font-bold text-gray-500 uppercase tracking-wide mb-4">Comprensión</h4>
+                            <p class="text-sm text-gray-600 leading-snug">El alumnado confirmó una mejora significativa en la asimilación de conceptos abstractos.</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- SECCIÓN 5: EVALUACIÓN -->
+                <section id="evaluacion" class="hidden-section max-w-4xl mx-auto">
+                    <div class="mb-8 text-center">
+                        <div class="inline-block p-3 bg-brand-accent bg-opacity-20 rounded-full mb-4 text-brand-dark">
+                            <i data-lucide="check-circle" class="w-8 h-8"></i>
+                        </div>
+                        <h2 class="text-3xl font-bold text-brand-dark">Autoevaluación</h2>
+                        <p class="text-gray-500">Valida tu comprensión de los conceptos clave</p>
+                    </div>
+
+                    <div class="space-y-6">
+                        <div class="concept-card">
+                            <div class="flex items-start gap-4">
+                                <span class="bg-gray-100 text-gray-500 font-bold px-2 py-1 rounded text-xs mt-1">Q1</span>
+                                <div class="w-full">
+                                    <p class="font-bold text-lg mb-4 text-brand-dark">¿Qué coeficiente estadístico se utilizó para validar los prompts con expertos?</p>
+                                    <div class="space-y-2">
+                                        <label class="flex items-center space-x-3 cursor-pointer p-3 border border-gray-100 rounded-lg hover:bg-gray-50 transition">
+                                            <input type="radio" name="q1" value="incorrect" class="text-brand-accent focus:ring-brand-accent h-4 w-4">
+                                            <span class="text-gray-700">Alfa de Cronbach</span>
+                                        </label>
+                                        <label class="flex items-center space-x-3 cursor-pointer p-3 border border-gray-100 rounded-lg hover:bg-gray-50 transition">
+                                            <input type="radio" name="q1" value="correct" class="text-brand-accent focus:ring-brand-accent h-4 w-4">
+                                            <span class="text-gray-700">V de Aiken</span>
+                                        </label>
+                                        <label class="flex items-center space-x-3 cursor-pointer p-3 border border-gray-100 rounded-lg hover:bg-gray-50 transition">
+                                            <input type="radio" name="q1" value="incorrect" class="text-brand-accent focus:ring-brand-accent h-4 w-4">
+                                            <span class="text-gray-700">Pearson R</span>
+                                        </label>
+                                    </div>
+                                    <div id="feedback-q1" class="hidden text-sm font-semibold mt-3"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="concept-card">
+                            <div class="flex items-start gap-4">
+                                <span class="bg-gray-100 text-gray-500 font-bold px-2 py-1 rounded text-xs mt-1">Q2</span>
+                                <div class="w-full">
+                                    <p class="font-bold text-lg mb-4 text-brand-dark">Según la escala SUS, ¿cómo fue calificada la usabilidad del sistema?</p>
+                                    <div class="space-y-2">
+                                        <label class="flex items-center space-x-3 cursor-pointer p-3 border border-gray-100 rounded-lg hover:bg-gray-50 transition">
+                                            <input type="radio" name="q2" value="incorrect" class="text-brand-accent focus:ring-brand-accent h-4 w-4">
+                                            <span class="text-gray-700">Aceptable (~50 puntos)</span>
+                                        </label>
+                                        <label class="flex items-center space-x-3 cursor-pointer p-3 border border-gray-100 rounded-lg hover:bg-gray-50 transition">
+                                            <input type="radio" name="q2" value="correct" class="text-brand-accent focus:ring-brand-accent h-4 w-4">
+                                            <span class="text-gray-700">Excelente (> 85 puntos)</span>
+                                        </label>
+                                    </div>
+                                    <div id="feedback-q2" class="hidden text-sm font-semibold mt-3"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- SECCIÓN 6: REFLEXIÓN -->
+                <section id="reflexion" class="hidden-section max-w-5xl mx-auto">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-center mb-8">
+                        <div>
+                            <h2 class="text-3xl font-bold text-brand-dark mb-4">Ética y Futuro</h2>
+                            <!-- Texto Extendido para TTS -->
+                            <div class="content-to-read prose text-gray-600 leading-relaxed text-justify">
+                                <p>
+                                    La "máquina de ejemplos" presentada por Sánchez-Prieto et al. (2025) nos invita a reimaginar el futuro de la tecnología educativa. Más allá de los resultados cuantitativos positivos, el estudio plantea una reflexión ética profunda sobre la <strong>agencia docente</strong>. La inteligencia artificial no sustituye al profesor; al contrario, eleva su rol. El docente deja de ser un mero transmisor de conocimientos estandarizados para convertirse en un arquitecto de experiencias de aprendizaje, diseñando las "instrucciones" (prompts) que guiarán a la IA. La eficacia de la herramienta depende enteramente de la pericia pedagógica humana para configurar los límites y objetivos del modelo.
+                                </p>
+                                <p>
+                                    Mirando hacia el futuro, la integración de estas herramientas sugiere un cambio de paradigma hacia un modelo híbrido de <strong>inteligencia aumentada</strong>. El peligro no reside en que los estudiantes usen la IA, sino en que la usen sin andamiaje. La "máquina de ejemplos" demuestra que, cuando se proporciona una estructura validada, la IA fomenta el pensamiento crítico y la autonomía. El desafío metodológico para las universidades será, por tanto, alfabetizar tanto a docentes como a estudiantes en esta nueva competencia: la capacidad de dialogar productiva y críticamente con algoritmos generativos para construir conocimiento significativo.
+                                </p>
+                            </div>
+                        </div>
+                        <div class="bg-brand-dark text-white p-8 rounded-2xl shadow-xl relative overflow-hidden flex flex-col justify-center h-full">
+                            <div class="absolute top-0 right-0 w-40 h-40 bg-brand-accent opacity-20 rounded-full blur-2xl -mr-10 -mt-10"></div>
+                            <h3 class="text-xl font-bold mb-4 flex items-center gap-2">
+                                <i data-lucide="lightbulb" class="text-yellow-400"></i>
+                                El Desafío Metodológico
+                            </h3>
+                            <p class="text-sm opacity-90 italic mb-6 leading-relaxed">
+                                "¿Cómo diseñamos las próximas máquinas de aprendizaje para que fomenten no solo la memorización, sino el pensamiento crítico, la creatividad y la autonomía intelectual en un mundo saturado de información sintética?"
+                            </p>
+                            <button onclick="navigate('inicio')" class="bg-white text-brand-dark px-4 py-3 rounded-lg text-sm font-bold hover:bg-brand-accent transition w-full flex items-center justify-center gap-2">
+                                <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Volver al Inicio
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+            </main>
+        </div>
+    </div>
+
+    <!-- SCRIPTS LÓGICA -->
+    <script>
+        lucide.createIcons();
+
+        function navigate(targetId) {
+            document.querySelectorAll('section').forEach(sec => {
+                sec.classList.remove('active-section');
+                sec.classList.add('hidden-section');
+            });
+            const target = document.getElementById(targetId);
+            if(target) {
+                target.classList.remove('hidden-section');
+                target.classList.add('active-section');
+            }
+            document.querySelectorAll('.nav-item').forEach(btn => {
+                btn.classList.remove('active', 'text-brand-accent', 'opacity-100');
+                btn.classList.add('opacity-80');
+                if(btn.dataset.target === targetId) {
+                    btn.classList.add('active', 'opacity-100');
+                    btn.classList.remove('opacity-80');
+                }
+            });
+            window.speechSynthesis.cancel();
+            updateAssistantState(false);
+            document.getElementById('mobile-menu').classList.remove('open');
+            lucide.createIcons();
+        }
+
+        document.getElementById('menu-toggle').addEventListener('click', () => {
+            const menu = document.getElementById('mobile-menu');
+            menu.classList.toggle('open');
+        });
+
+        const synth = window.speechSynthesis;
+        const voiceSelect = document.getElementById('voice-select');
+        const ttsBtn = document.getElementById('tts-btn');
+        let voices = [];
+
+        function populateVoices() {
+            voices = synth.getVoices();
+            let esVoices = voices.filter(voice => voice.lang.startsWith('es'));
+            esVoices.sort((a, b) => {
+                const aIsGoogle = a.name.includes('Google');
+                const bIsGoogle = b.name.includes('Google');
+                if (aIsGoogle && !bIsGoogle) return -1;
+                if (!aIsGoogle && bIsGoogle) return 1;
+                return 0;
+            });
+            const topVoices = esVoices.slice(0, 2);
+            voiceSelect.innerHTML = '';
+            if(topVoices.length === 0) {
+                 const option = document.createElement('option');
+                 option.textContent = "Voz por defecto";
+                 voiceSelect.appendChild(option);
+            }
+            topVoices.forEach(voice => {
+                const option = document.createElement('option');
+                option.textContent = `${voice.name.replace('Google', '').replace('Microsoft', '').substring(0,25)}...`;
+                option.value = voice.name;
+                option.setAttribute('data-name', voice.name);
+                voiceSelect.appendChild(option);
+            });
+        }
+
+        populateVoices();
+        if (speechSynthesis.onvoiceschanged !== undefined) {
+            speechSynthesis.onvoiceschanged = populateVoices;
+        }
+
+        function updateAssistantState(isSpeaking) {
+            const avatarWrapper = document.getElementById('avatar-wrapper');
+            const equalizer = document.getElementById('equalizer');
+            if (isSpeaking) {
+                avatarWrapper.classList.add('pulse-ring');
+                equalizer.classList.add('active');
+                ttsBtn.innerHTML = '<i data-lucide="square" class="w-3 h-3"></i> Detener';
+                ttsBtn.classList.add('bg-red-500', 'hover:bg-red-600');
+                ttsBtn.classList.remove('bg-brand-dark', 'hover:bg-brand-dim');
+                lucide.createIcons();
+            } else {
+                avatarWrapper.classList.remove('pulse-ring');
+                equalizer.classList.remove('active');
+                ttsBtn.innerHTML = '<i data-lucide="volume-2" class="w-3 h-3"></i> Resumen';
+                ttsBtn.classList.remove('bg-red-500', 'hover:bg-red-600');
+                ttsBtn.classList.add('bg-brand-dark', 'hover:bg-brand-dim');
+                lucide.createIcons();
+            }
+        }
+
+        ttsBtn.addEventListener('click', () => {
+            if (synth.speaking) {
+                synth.cancel();
+                updateAssistantState(false);
+                return;
+            }
+            const activeSection = document.querySelector('.active-section');
+            const contentElements = activeSection.querySelectorAll('.content-to-read');
+            let fullText = "";
+            if (contentElements.length > 0) {
+                contentElements.forEach(el => fullText += el.innerText + " ");
+            } else {
+                fullText = activeSection.innerText;
+            }
+            const utterance = new SpeechSynthesisUtterance(fullText);
+            const selectedOption = voiceSelect.selectedOptions[0];
+            if(selectedOption) {
+                const selectedVoiceName = selectedOption.getAttribute('data-name');
+                const voice = voices.find(v => v.name === selectedVoiceName);
+                if (voice) utterance.voice = voice;
+                if (selectedVoiceName && selectedVoiceName.includes('Google') && selectedVoiceName.includes('Estados Unidos')) {
+                    utterance.rate = 1.2;
+                } else {
+                    utterance.rate = 1.0;
+                }
+            }
+            utterance.onstart = () => updateAssistantState(true);
+            utterance.onend = () => updateAssistantState(false);
+            utterance.onerror = () => updateAssistantState(false);
+            synth.speak(utterance);
+        });
+
+        document.querySelectorAll('input[type="radio"]').forEach(radio => {
+            radio.addEventListener('change', (e) => {
+                const questionName = e.target.name;
+                const feedbackDiv = document.getElementById(`feedback-${questionName}`);
+                const isCorrect = e.target.value === 'correct';
+                feedbackDiv.classList.remove('hidden', 'feedback-correct', 'feedback-error');
+                if (isCorrect) {
+                    feedbackDiv.textContent = "¡Correcto! Excelente comprensión.";
+                    feedbackDiv.classList.add('feedback-correct');
+                } else {
+                    feedbackDiv.textContent = "Incorrecto. Inténtalo de nuevo.";
+                    feedbackDiv.classList.add('feedback-error');
+                }
+            });
+        });
+    </script>
+</body>
+</html>
